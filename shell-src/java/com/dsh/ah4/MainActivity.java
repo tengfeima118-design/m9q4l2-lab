@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        wv.loadDataWithBaseURL(null, BOOT_HTML, "text/html", "utf-8", null);
+        wv.loadDataWithBaseURL(PANEL_URL, BOOT_HTML, "text/html", "utf-8", null);
     }
 
     @Override

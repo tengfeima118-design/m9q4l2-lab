@@ -10,6 +10,7 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.Log;
 
 import java.io.File;
@@ -25,6 +26,7 @@ public class GatewayService extends Service {
     private static final String CHANNEL = "ah4-gw";
 
     private Process child;
+    private PowerManager.WakeLock wakeLock;
     private final Handler watchdog = new Handler(Looper.getMainLooper());
 
     private final Runnable tick = new Runnable() {
@@ -44,12 +46,14 @@ public class GatewayService extends Service {
         } else {
             startForeground(1001, buildNotification());
         }
+        acquireWakeLock();
         startGateway();
         watchdog.postDelayed(tick, 5000);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        acquireWakeLock();
         if (child == null || !child.isAlive()) startGateway();
         return START_STICKY;
     }
@@ -58,11 +62,26 @@ public class GatewayService extends Service {
     public void onDestroy() {
         watchdog.removeCallbacks(tick);
         if (child != null) child.destroy();
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
     }
 
     @Override
     public IBinder onBind(Intent intent) { return null; }
+
+    /** 持 PARTIAL_WAKE_LOCK：后台不被 freezer 冻住（wb2api 正是靠 'wb2api:gateway' 这个锁常驻）。 */
+    private void acquireWakeLock() {
+        try {
+            if (wakeLock == null) {
+                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+                if (pm != null) {
+                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ah4:gateway");
+                    wakeLock.setReferenceCounted(false);
+                }
+            }
+            if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
+        } catch (Exception e) { Log.e(TAG, "acquireWakeLock failed", e); }
+    }
 
     private void startGateway() {
         try {
