@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"runtime"
 	"syscall"
 	"time"
 
@@ -54,9 +55,15 @@ func main() {
 	mux.Handle("/v1/", gw.Handler())
 	mux.Handle("/healthz", gw.Handler())
 	mux.Handle("/mcp", mcp.Handler())
+	mux.HandleFunc("/debug/gstack", func(w http.ResponseWriter, r *http.Request) {
+		b := make([]byte, 1<<20)
+		n := runtime.Stack(b, true)
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write(b[:n])
+	})
 	mux.Handle("/", panel.Handler())
 
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 30 * time.Second}
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 60 * time.Second, WriteTimeout: 180 * time.Second, IdleTimeout: 120 * time.Second}
 	ln, err := net.Listen("tcp", *listen)
 	if err != nil {
 		log.Fatalf("listen %s: %v", *listen, err)
