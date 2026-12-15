@@ -1,0 +1,75 @@
+// AgentHub v4：单进程计网关（唯一端口 17864，无 api_key）。
+package main
+
+import (
+	"context"
+	"flag"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"ah4/internal/core"
+	"ah4/internal/providers/deveco"
+	"ah4/internal/providers/minimax"
+	"ah4/internal/providers/trae"
+	"ah4/internal/providers/workbuddy"
+)
+
+func main() {
+	listen := flag.String("listen", ":17864", "监听地址")
+	cfgPath := flag.String("config", "./data/config.json", "账号配置")
+	stampDir := flag.String("stamps", "./data/stamps", "签到 runstamp 目录")
+	interval := flag.Duration("checkin-interval", 30*time.Minute, "签到巡检间隔")
+	flag.Parse()
+
+	reg := core.NewRegistry()
+	reg.Register(workbuddy.New())
+	reg.Register(trae.New())
+	reg.Register(minimax.New())
+	reg.Register(deveco.New())
+
+	store, err := core.LoadStore(*cfgPath)
+	if err != nil {
+		log.Printf("[main] 配置加载: %v（继续空跑）", err)
+	}
+	gw := core.NewGateway(reg, store)
+	sch := core.NewScheduler(reg, store, *stampDir)
+	lm := core.NewLoginManager(reg, store)
+	panel := core.NewPanel(reg, store, gw, lm, sch)
+	mcp := core.NewMCP(reg, store, lm, sch)
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go sch.Run(ctx, *interval)
+	go lm.Cleanup(ctx, 15*time.Minute)
+
+	mux := http.NewServeMux()
+	// /login/* 与 /callback（DevEco 官方回调）
+	mux.Handle("/login/", lm.Handler())
+	mux.Handle("/callback", lm.Handler())
+	mux.Handle("/v1/", gw.Handler())
+	mux.Handle("/healthz", gw.Handler())
+	mux.Handle("/mcp", mcp.Handler())
+	mux.Handle("/", panel.Handler())
+
+	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 30 * time.Second}
+	ln, err := net.Listen("tcp", *listen)
+	if err != nil {
+		log.Fatalf("listen %s: %v", *listen, err)
+	}
+	log.Printf("agenthub v4 listening on %s (agents=%d)", *listen, len(reg.All()))
+
+	go func() {
+		sig := make(chan os.Signal, 1)
+		signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+		<-sig
+		_ = srv.Close()
+	}()
+	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed {
+		log.Fatal(err)
+	}
+}
