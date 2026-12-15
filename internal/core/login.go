@@ -91,13 +91,17 @@ func (m *LoginManager) handleStart(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 400, map[string]any{"error": req.Agent + " 不支持登录"})
 		return
 	}
-	if req.Region == "" { req.Region = "cn" }
+	if req.Region == "" {
+		req.Region = "cn"
+	}
 	acc := m.store.Find(req.Agent, req.UID)
 	if acc == nil {
 		acc = &Account{UID: req.UID, Region: req.Region, Enabled: true,
 			Creds: map[string]string{}, Metadata: map[string]string{"agent": req.Agent}}
 	}
-	if acc.Metadata == nil { acc.Metadata = map[string]string{} }
+	if acc.Metadata == nil {
+		acc.Metadata = map[string]string{}
+	}
 	acc.Metadata["agent"] = req.Agent
 	acc.Metadata["callback_port"] = requestPort(r)
 	acc.Metadata["callback_url"] = "http://127.0.0.1:" + requestPort(r) + "/login/callback"
@@ -151,33 +155,51 @@ func (m *LoginManager) handlePoll(w http.ResponseWriter, r *http.Request) {
 func (m *LoginManager) handleCallback(w http.ResponseWriter, r *http.Request) {
 	params := map[string]string{}
 	for k, vs := range r.URL.Query() {
-		if len(vs) > 0 { params[k] = vs[0] }
+		if len(vs) > 0 {
+			params[k] = vs[0]
+		}
 	}
 	if r.Method == http.MethodPost {
 		_ = r.ParseForm()
 		for k, vs := range r.PostForm {
-			if len(vs) > 0 { params[k] = vs[0] }
+			if len(vs) > 0 {
+				params[k] = vs[0]
+			}
 		}
 	}
 	state := params["state"]
-	if state == "" { state = params["login_trace_id"] }
+	if state == "" {
+		state = params["login_trace_id"]
+	}
 	m.mu.Lock()
 	lc := m.sess[state]
 	if lc == nil && len(m.sess) == 1 {
 		// DevEco 回调不带 state（只有 tempToken/siteId）
-		for _, v := range m.sess { lc = v }
+		for _, v := range m.sess {
+			lc = v
+		}
 	}
 	if lc != nil {
-		if lc.Acc.Metadata == nil { lc.Acc.Metadata = map[string]string{} }
+		if lc.Acc.Metadata == nil {
+			lc.Acc.Metadata = map[string]string{}
+		}
 		for k, v := range params {
 			lc.Acc.Metadata["cb_"+k] = v
 		}
-		if c := params["code"]; c != "" { lc.Acc.Metadata["oauth_code"] = c }
-		if t := params["tempToken"]; t != "" { lc.Acc.Metadata["temp_token"] = t }
-		if s := params["siteId"]; s != "" { lc.Acc.Metadata["site_id"] = s }
+		if c := params["code"]; c != "" {
+			lc.Acc.Metadata["oauth_code"] = c
+		}
+		if t := params["tempToken"]; t != "" {
+			lc.Acc.Metadata["temp_token"] = t
+		}
+		if s := params["siteId"]; s != "" {
+			lc.Acc.Metadata["site_id"] = s
+		}
 	}
 	m.cbLog = append(m.cbLog, cbEntry{At: time.Now().Format(time.RFC3339), Agent: agentOf(lc), Params: params})
-	if len(m.cbLog) > 50 { m.cbLog = m.cbLog[len(m.cbLog)-50:] }
+	if len(m.cbLog) > 50 {
+		m.cbLog = m.cbLog[len(m.cbLog)-50:]
+	}
 	m.mu.Unlock()
 	if lc == nil {
 		writeJSON(w, 404, map[string]any{"error": "unknown session"})
@@ -188,7 +210,9 @@ func (m *LoginManager) handleCallback(w http.ResponseWriter, r *http.Request) {
 }
 
 func agentOf(lc *loginCtx) string {
-	if lc == nil { return "?" }
+	if lc == nil {
+		return "?"
+	}
 	return lc.AgentID
 }
 
@@ -212,11 +236,14 @@ func (m *LoginManager) Cleanup(ctx context.Context, ttl time.Duration) {
 	defer t.Stop()
 	for {
 		select {
-		case <-ctx.Done(): return
+		case <-ctx.Done():
+			return
 		case <-t.C:
 			m.mu.Lock()
 			for id, lc := range m.sess {
-				if time.Since(lc.CreatedAt) > ttl { delete(m.sess, id) }
+				if time.Since(lc.CreatedAt) > ttl {
+					delete(m.sess, id)
+				}
 			}
 			m.mu.Unlock()
 		}

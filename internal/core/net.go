@@ -1,11 +1,11 @@
 // Package core: 唯一网络出口。
 //
 // 两个 Android 上踩过的坑（实测）在此一次修掉，所有 provider 共用：
-//   1. Android 没有 /etc/resolv.conf → Go 默认 resolver 走 [::1]:53 → look嗑失败。
-//      修法：net.Resolver{PreferGo:true, Dial ↔ 公共 DNS}。
-//   2. CGO_ENABLED=0 的 Go 二进制在 Android 上 x509.SystemCertPool() 返回
-//      “不报错但空”的池 → 所有 HTTPS 报 certificate signed by unknown authority。
-//      修法：先试系统池，只有 len(Subjects())>0 才用；否则扫 /system/etc/security/cacerts。
+//  1. Android 没有 /etc/resolv.conf → Go 默认 resolver 走 [::1]:53 → look嗑失败。
+//     修法：net.Resolver{PreferGo:true, Dial ↔ 公共 DNS}。
+//  2. CGO_ENABLED=0 的 Go 二进制在 Android 上 x509.SystemCertPool() 返回
+//     “不报错但空”的池 → 所有 HTTPS 报 certificate signed by unknown authority。
+//     修法：先试系统池，只有 len(Subjects())>0 才用；否则扫 /system/etc/security/cacerts。
 package core
 
 import (

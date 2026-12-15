@@ -15,9 +15,9 @@
 //     -> data.userHourly.usage.<model>.{used,total,remaining} + nextResetTime（每天 00:00 重置）
 //     （账号若走积分制则 /codeGenie/credit/query -> data.availableCredit/totalUsedCredit/totalGrantedCredit）
 //   - 推理：POST /sse/codeGenie/maas/v2/chat/completions（必须 stream:true）
-//          非流式 POST /sse/codeGenie/maas/v2/no-stream/chat/completions
+//     非流式 POST /sse/codeGenie/maas/v2/no-stream/chat/completions
 //     头：Authorization: Bearer <access>、Chat-Id 32hex、Session-Id ≤32 字符、
-//         x-deveco-client、x-deveco-agent、User-Agent: deveco/<ver>、lang: cn
+//     x-deveco-client、x-deveco-agent、User-Agent: deveco/<ver>、lang: cn
 //   - 每轮结束/流中断：POST /sse/codeGenie/exitSessionQueue?modelId=<model>（释放并发槽）
 //
 // 本 provider 无签到概念（额度每天自动重置），故不装配 Checkiner。
@@ -38,7 +38,7 @@ import (
 	"strings"
 	"time"
 
-	"ah4/internal/core"
+	"ah5/internal/core"
 )
 
 const (
@@ -69,8 +69,8 @@ func New() *core.Agent {
 }
 
 type client struct{ http *http.Client }
-func (c *client) SupportsRegion(region string) bool { return region == "cn" || region == "" }
 
+func (c *client) SupportsRegion(region string) bool { return region == "cn" || region == "" }
 
 func tokenOf(acc *core.Account) string { return acc.Creds["access_token"] }
 
@@ -345,9 +345,9 @@ func parseQuota(raw []byte) (core.Balance, bool) {
 	var out struct {
 		Data struct {
 			UserHourly struct {
-				Enabled bool                     `json:"enabled"`
+				Enabled bool                      `json:"enabled"`
 				Usage   map[string]map[string]any `json:"usage"`
-				Next    string                   `json:"nextResetTime"`
+				Next    string                    `json:"nextResetTime"`
 			} `json:"userHourly"`
 		} `json:"data"`
 	}
@@ -431,14 +431,14 @@ func (c *client) Models(ctx context.Context, acc *core.Account) ([]core.ModelInf
 	var out struct {
 		Body struct {
 			InnerModels []struct {
-				Protocol   string `json:"protocol"`
-				GroupName  string `json:"group_name"`
-				ModelCfgs  []struct {
-					ModelID        string `json:"model_id"`
-					ThinkingMode   string `json:"thinking_mode"`
-					ContextWindow  int64  `json:"context_window"`
-					Output         any    `json:"output"`
-					InputModality  []string `json:"input_modalities"`
+				Protocol  string `json:"protocol"`
+				GroupName string `json:"group_name"`
+				ModelCfgs []struct {
+					ModelID       string   `json:"model_id"`
+					ThinkingMode  string   `json:"thinking_mode"`
+					ContextWindow int64    `json:"context_window"`
+					Output        any      `json:"output"`
+					InputModality []string `json:"input_modalities"`
 				} `json:"model_configs"`
 			} `json:"inner_models"`
 		} `json:"body"`

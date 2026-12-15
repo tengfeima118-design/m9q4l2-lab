@@ -35,8 +35,12 @@ func LoadStore(path string) (*Store, error) {
 
 func (s *Store) normalize() {
 	for _, a := range s.cfg.Accounts {
-		if a.Creds == nil { a.Creds = map[string]string{} }
-		if a.Metadata == nil { a.Metadata = map[string]string{} }
+		if a.Creds == nil {
+			a.Creds = map[string]string{}
+		}
+		if a.Metadata == nil {
+			a.Metadata = map[string]string{}
+		}
 	}
 }
 
@@ -45,7 +49,9 @@ func (s *Store) Save() error {
 	defer s.mu.Unlock()
 	b, _ := json.MarshalIndent(&s.cfg, "", "  ")
 	tmp := s.path + ".tmp"
-	if err := os.WriteFile(tmp, b, 0o600); err != nil { return err }
+	if err := os.WriteFile(tmp, b, 0o600); err != nil {
+		return err
+	}
 	return os.Rename(tmp, s.path)
 }
 
@@ -53,8 +59,12 @@ func (s *Store) Save() error {
 func (s *Store) AddAccount(agentID string, a *Account) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if a.Creds == nil { a.Creds = map[string]string{} }
-	if a.Metadata == nil { a.Metadata = map[string]string{} }
+	if a.Creds == nil {
+		a.Creds = map[string]string{}
+	}
+	if a.Metadata == nil {
+		a.Metadata = map[string]string{}
+	}
 	for i, x := range s.cfg.Accounts {
 		if x.UID == a.UID && x.Metadata["agent"] == agentID {
 			s.cfg.Accounts[i] = a
@@ -68,7 +78,9 @@ func (s *Store) Find(agentID, uid string) *Account {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.cfg.Accounts {
-		if x.UID == uid && x.Metadata["agent"] == agentID { return x }
+		if x.UID == uid && x.Metadata["agent"] == agentID {
+			return x
+		}
 	}
 	return nil
 }
@@ -78,7 +90,9 @@ func (s *Store) ByAgent(agentID string) []*Account {
 	defer s.mu.Unlock()
 	out := []*Account{}
 	for _, x := range s.cfg.Accounts {
-		if x.Metadata["agent"] == agentID { out = append(out, x) }
+		if x.Metadata["agent"] == agentID {
+			out = append(out, x)
+		}
 	}
 	return out
 }
@@ -96,8 +110,12 @@ func (s *Store) Pick(agentID, region string) *Account {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for _, x := range s.cfg.Accounts {
-		if x.Metadata["agent"] != agentID || !x.Enabled { continue }
-		if region != "" && x.Region != region { continue }
+		if x.Metadata["agent"] != agentID || !x.Enabled {
+			continue
+		}
+		if region != "" && x.Region != region {
+			continue
+		}
 		return x
 	}
 	return nil

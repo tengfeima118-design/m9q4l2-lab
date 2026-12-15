@@ -14,11 +14,12 @@ type MCP struct {
 	store   *Store
 	lm      *LoginManager
 	sched   *Scheduler
+	pool    *Pool
 	started time.Time
 }
 
-func NewMCP(reg *Registry, store *Store, lm *LoginManager, sch *Scheduler) *MCP {
-	m := &MCP{reg: reg, store: store, lm: lm, sched: sch, started: time.Now()}
+func NewMCP(reg *Registry, store *Store, lm *LoginManager, sch *Scheduler, pool *Pool) *MCP {
+	m := &MCP{reg: reg, store: store, lm: lm, sched: sch, pool: pool, started: time.Now()}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/mcp", m.handle)
 	m.http = mux
@@ -55,10 +56,14 @@ func (m *MCP) handle(w http.ResponseWriter, r *http.Request) {
 			{"name": "status", "description": "网关与 agent 状态", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
 			{"name": "accounts", "description": "账号概要", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
 			{"name": "login_diag", "description": "登录会话与回调记录", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
+			{"name": "balances", "description": "各账号余额缓存", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
+			{"name": "pool", "description": "号池调度状态（冷却/失败计数）", "inputSchema": map[string]any{"type": "object", "properties": map[string]any{}}},
 		},
 		}
 	case "tools/call":
-		var p struct{ Name string `json:"name"` }
+		var p struct {
+			Name string `json:"name"`
+		}
 		_ = json.Unmarshal(req.Params, &p)
 		var text string
 		switch p.Name {
@@ -70,6 +75,12 @@ func (m *MCP) handle(w http.ResponseWriter, r *http.Request) {
 			text = string(b)
 		case "login_diag":
 			b, _ := json.Marshal(m.lm.Diagnose())
+			text = string(b)
+		case "balances":
+			b, _ := json.Marshal(m.sched.bal.All())
+			text = string(b)
+		case "pool":
+			b, _ := json.Marshal(m.pool.State())
 			text = string(b)
 		default:
 			text = "unknown tool"

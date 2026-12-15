@@ -13,11 +13,11 @@ import (
 	"syscall"
 	"time"
 
-	"ah4/internal/core"
-	"ah4/internal/providers/deveco"
-	"ah4/internal/providers/minimax"
-	"ah4/internal/providers/trae"
-	"ah4/internal/providers/workbuddy"
+	"ah5/internal/core"
+	"ah5/internal/providers/deveco"
+	"ah5/internal/providers/minimax"
+	"ah5/internal/providers/trae"
+	"ah5/internal/providers/workbuddy"
 )
 
 func main() {
@@ -37,15 +37,17 @@ func main() {
 	if err != nil {
 		log.Printf("[main] 配置加载: %v（继续空跑）", err)
 	}
-	gw := core.NewGateway(reg, store)
+	pool := core.NewPool(store)
+	gw := core.NewGateway(reg, store, pool)
 	sch := core.NewScheduler(reg, store, *stampDir)
 	lm := core.NewLoginManager(reg, store)
-	panel := core.NewPanel(reg, store, gw, lm, sch)
-	mcp := core.NewMCP(reg, store, lm, sch)
+	panel := core.NewPanel(reg, store, gw, lm, sch, pool)
+	mcp := core.NewMCP(reg, store, lm, sch, pool)
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	go sch.Run(ctx, *interval)
+	go sch.RunBalances(ctx, 5*time.Minute)
 	go lm.Cleanup(ctx, 15*time.Minute)
 
 	mux := http.NewServeMux()

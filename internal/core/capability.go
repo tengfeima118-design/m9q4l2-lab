@@ -76,10 +76,10 @@ type CheckinResult struct {
 }
 
 const (
-	CheckinOK     = "ok"
+	CheckinOK      = "ok"
 	CheckinAlready = "already"
-	CheckinNoTask = "no_task"
-	CheckinFailed = "failed"
+	CheckinNoTask  = "no_task"
+	CheckinFailed  = "failed"
 )
 
 // ===== 能力接口 =====

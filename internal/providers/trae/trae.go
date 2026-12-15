@@ -2,7 +2,8 @@
 //
 // 国内 CN : core=trae-api-cn.mchost.guru, account/pay=api.trae.com.cn, ug=api.trae.cn
 // 国际 INTL: core=core-normal.traeapi.us, account=grow-normal.trae.ai,
-//            pay/ug=grow-normal.traeapi.us
+//
+//	pay/ug=grow-normal.traeapi.us
 package trae
 
 import (
@@ -16,7 +17,7 @@ import (
 	"strings"
 	"time"
 
-	"ah4/internal/core"
+	"ah5/internal/core"
 )
 
 const (
