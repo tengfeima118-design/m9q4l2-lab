@@ -11,20 +11,13 @@ import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 
 /**
- * 面板容器：加载本机 17864 网关面板。
+ * 面板容器：直接加载本机 17864 上项目自带的管理面板（/panel/）。
  *
- * 首次打开 404 修复：先加载本地一个极简“启动中”页面（data URL），
- * 由该页轮询 http://127.0.0.1:17864/healthz，返回 200 后再 location.href 到面板。
+ * 网关子进程刚起时还没监听，WebView 会报错；这里在 onReceivedError 里
+ * 延时重试加载同一地址，不再插入任何自造页面。
  */
 public class MainActivity extends Activity {
     static final String PANEL_URL = "http://127.0.0.1:17864/panel/";
-
-    private static final String BOOT_HTML =
-        "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">" +
-        "<style>body{background:#0f1115;color:#ddd;font-family:system-ui;display:flex;align-items:center;" +
-        "justify-content:center;height:100vh;margin:0}pre{font-size:13px;opacity:.8}</style></head><body><pre id=st>启动网关中...</pre>" +
-        "<script>var n=0;function go(){fetch('http://127.0.0.1:17864/healthz',{cache:'no-store'}).then(function(r){if(r.status){location.href='http://127.0.0.1:17864/panel/';return;}throw 0;})" +
-        ".catch(function(){n++;document.getElementById('st').textContent='启动网关中... ('+n+')';setTimeout(go,500);});}go();</script></body></html>";
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -62,6 +55,13 @@ public class MainActivity extends Activity {
         });
         wv.setWebViewClient(new WebViewClient() {
             @Override
+            public void onReceivedError(WebView v, android.webkit.WebResourceRequest req, android.webkit.WebResourceError err) {
+                if (req != null && req.isForMainFrame()) {
+                    v.postDelayed(new Runnable() { public void run() { v.loadUrl(PANEL_URL); } }, 600);
+                }
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView v, String url) {
                 if (url == null) return false;
                 if (url.startsWith("http://127.0.0.1:17864/") || url.startsWith("about:blank") || url.startsWith("data:")) return false;
@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        wv.loadDataWithBaseURL(null, BOOT_HTML, "text/html", "utf-8", null);
+        wv.loadUrl(PANEL_URL);
     }
 
     @Override
