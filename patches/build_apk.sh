@@ -1,5 +1,5 @@
 #!/bin/bash
-# AgentHub v4 APK 构建（无 Gradle 手编教程链路，已在 k3x7-lab 验证）
+# AgentHub v6 APK 构建（基座 = workbuddy2api-panel；无 Gradle 手编链路）
 #   aapt2 compile → link → javac → d8 → zip .so → zipalign -P 16 → apksigner(v1+v2)
 set -euo pipefail
 V4="$(cd "$(dirname "$0")/.." && pwd)"
@@ -20,7 +20,7 @@ rm -rf "$OUT" "$BG"
 mkdir -p "$OUT/jni/lib/arm64-v8a" "$BG/gen" "$BG/classes" "$BG/dex"
 
 # 1. 编 Go 网关 → libhub.so
-( cd "$V4" && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -o "$OUT/jni/lib/arm64-v8a/libhub.so" . )
+( cd "$V4" && CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build -trimpath -ldflags "-s -w" -o "$OUT/jni/lib/arm64-v8a/libhub.so" ./cmd/server )
 ls -lh "$OUT/jni/lib/arm64-v8a/libhub.so"
 
 # 2. 壳源码
@@ -33,7 +33,7 @@ cp -r "$V4/shell-src" "$SRC"
 "$BT/aapt2" link -o "$BG/base.apk" -I "$AJ" \
   --manifest "$SRC/AndroidManifest.xml" -R "$BG/res.zip" \
   --java "$BG/gen" --min-sdk-version 24 --target-sdk-version 34 \
-  --version-code 1 --version-name 4.0.0 --auto-add-overlay
+  --version-code 6 --version-name 6.0.0 --auto-add-overlay
 
 # 4. javac 全部 java（含 R.java）
 find "$SRC/java" "$BG/gen" -name '*.java' > "$BG/sources.txt"
@@ -59,7 +59,7 @@ if [ ! -f "$KS" ]; then
     -storepass "$KP" -keypass "$KP" -dname "CN=AH4, OU=Self, O=AH4, L=NA, ST=NA, C=CN" >/dev/null 2>&1
 fi
 printf '%s\n' "$KP" > "$RUNNER_TEMP/ks4.pass"
-APK="$OUT/AgentHub-v4.apk"
+APK="$OUT/AgentHub-v6.apk"
 "$BT/apksigner" sign --ks "$KS" --ks-pass "file:$RUNNER_TEMP/ks4.pass" \
   --ks-key-alias ah4 --min-sdk-version 24 \
   --v1-signing-enabled true --v2-signing-enabled true \

@@ -10,7 +10,6 @@ import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
 import android.os.Looper;
-import android.os.PowerManager;
 import android.util.Log;
 
 import java.io.File;
@@ -26,7 +25,6 @@ public class GatewayService extends Service {
     private static final String CHANNEL = "ah4-gw";
 
     private Process child;
-    private PowerManager.WakeLock wakeLock;
     private final Handler watchdog = new Handler(Looper.getMainLooper());
 
     private final Runnable tick = new Runnable() {
@@ -46,14 +44,12 @@ public class GatewayService extends Service {
         } else {
             startForeground(1001, buildNotification());
         }
-        acquireWakeLock();
         startGateway();
         watchdog.postDelayed(tick, 5000);
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        acquireWakeLock();
         if (child == null || !child.isAlive()) startGateway();
         return START_STICKY;
     }
@@ -62,26 +58,11 @@ public class GatewayService extends Service {
     public void onDestroy() {
         watchdog.removeCallbacks(tick);
         if (child != null) child.destroy();
-        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
     }
 
     @Override
     public IBinder onBind(Intent intent) { return null; }
-
-    /** 持 PARTIAL_WAKE_LOCK：后台不被 freezer 冻住（wb2api 正是靠 'wb2api:gateway' 这个锁常驻）。 */
-    private void acquireWakeLock() {
-        try {
-            if (wakeLock == null) {
-                PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                if (pm != null) {
-                    wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "ah4:gateway");
-                    wakeLock.setReferenceCounted(false);
-                }
-            }
-            if (wakeLock != null && !wakeLock.isHeld()) wakeLock.acquire();
-        } catch (Exception e) { Log.e(TAG, "acquireWakeLock failed", e); }
-    }
 
     private void startGateway() {
         try {
@@ -92,15 +73,25 @@ public class GatewayService extends Service {
             File stamps = new File(dataDir, "stamps");
             stamps.mkdirs();
             File cfg = new File(dataDir, "config.json");
+            if (!cfg.exists()) {
+                try (java.io.FileWriter fw = new java.io.FileWriter(cfg)) {
+                    fw.write("{\n"
+                        + "  \"listen\": \"127.0.0.1:17864\",\n"
+                        + "  \"api_key\": \"\",\n"
+                        + "  \"auth_dir\": \"auths\",\n"
+                        + "  \"state_file\": \"data/state.json\",\n"
+                        + "  \"server\": {\"read_timeout\": \"300s\"},\n"
+                        + "  \"trae\": {\"enabled\": true, \"data_dir\": \"trae\"}\n"
+                        + "}\n");
+                } catch (Exception ignored) {}
+            }
 
             String bin = new File(getApplicationInfo().nativeLibraryDir, "libhub.so").getAbsolutePath();
             File binFile = new File(bin);
             List<String> cmd = new ArrayList<>();
             if (binFile.canExecute()) cmd.add(bin);
             else { cmd.add("/system/bin/linker64"); cmd.add(bin); }
-            cmd.add("-listen"); cmd.add(":17864");
             cmd.add("-config"); cmd.add(cfg.getAbsolutePath());
-            cmd.add("-stamps"); cmd.add(stamps.getAbsolutePath());
 
             ProcessBuilder pb = new ProcessBuilder(cmd);
             pb.directory(gwDir);

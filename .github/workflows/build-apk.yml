@@ -28,12 +28,12 @@ jobs:
       - name: 上传 artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ah4-apk
-          path: out/AgentHub-v4.apk
+          name: agenthub-v6-apk
+          path: out/AgentHub-v6.apk
           if-no-files-found: error
       - name: 发 Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release view rolling-v4 >/dev/null 2>&1 || gh release create rolling-v4 --title rolling-v4 --notes "AgentHub v4"
-          gh release upload rolling-v4 out/AgentHub-v4.apk --clobber
+          gh release view rolling-v6 >/dev/null 2>&1 || gh release create rolling-v6 --title rolling-v6 --notes "AgentHub v6 (wb2api-panel base)"
+          gh release upload rolling-v6 out/AgentHub-v6.apk --clobber

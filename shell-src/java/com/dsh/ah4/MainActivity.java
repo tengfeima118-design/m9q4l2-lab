@@ -17,13 +17,13 @@ import android.webkit.WebChromeClient;
  * 由该页轮询 http://127.0.0.1:17864/healthz，返回 200 后再 location.href 到面板。
  */
 public class MainActivity extends Activity {
-    static final String PANEL_URL = "http://127.0.0.1:17864/";
+    static final String PANEL_URL = "http://127.0.0.1:17864/panel/";
 
     private static final String BOOT_HTML =
         "<!DOCTYPE html><html><head><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\">" +
         "<style>body{background:#0f1115;color:#ddd;font-family:system-ui;display:flex;align-items:center;" +
         "justify-content:center;height:100vh;margin:0}pre{font-size:13px;opacity:.8}</style></head><body><pre id=st>启动网关中...</pre>" +
-        "<script>var n=0;function go(){fetch('http://127.0.0.1:17864/healthz',{cache:'no-store'}).then(function(r){if(r.ok){location.href='http://127.0.0.1:17864/';return;}throw 0;})" +
+        "<script>var n=0;function go(){fetch('http://127.0.0.1:17864/healthz',{cache:'no-store'}).then(function(r){if(r.status){location.href='http://127.0.0.1:17864/panel/';return;}throw 0;})" +
         ".catch(function(){n++;document.getElementById('st').textContent='启动网关中... ('+n+')';setTimeout(go,500);});}go();</script></body></html>";
 
     @Override
@@ -69,7 +69,7 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        wv.loadDataWithBaseURL(PANEL_URL, BOOT_HTML, "text/html", "utf-8", null);
+        wv.loadDataWithBaseURL(null, BOOT_HTML, "text/html", "utf-8", null);
     }
 
     @Override
